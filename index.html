@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conecta Lenguas ✨ Pink Edition</title>
+    <style>
+        :root {
+            --rosa-pastel: #ffdeeb;
+            --rosa-fuerte: #ff85a2;
+            --rosa-oscuro: #f06292;
+            --blanco-soft: #fffafa;
+            --success: #81c784;
+            --error: #e57373;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--rosa-pastel);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: #4a4a4a;
+        }
+
+        .card {
+            background: var(--blanco-soft);
+            padding: 2.5rem;
+            border-radius: 30px;
+            box-shadow: 0 15px 35px rgba(255, 133, 162, 0.2);
+            width: 85%;
+            max-width: 380px;
+            text-align: center;
+            border: 2px solid white;
+        }
+
+        h1, h2 { 
+            color: var(--rosa-oscuro); 
+            font-size: 1.8rem;
+            margin-bottom: 1rem;
+            letter-spacing: -1px;
+            margin-top: 0;
+        }
+
+        p { font-size: 0.9rem; color: #888; }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            margin-bottom: 1.2rem;
+            border: 2px solid var(--rosa-pastel);
+            border-radius: 15px;
+            box-sizing: border-box;
+            outline: none;
+            transition: border 0.3s;
+        }
+
+        input:focus { border-color: var(--rosa-fuerte); }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin: 8px 0;
+            border: none;
+            border-radius: 15px;
+            background-color: var(--rosa-fuerte);
+            color: white;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:hover:not(:disabled) {
+            background-color: var(--rosa-oscuro);
+            transform: scale(1.02);
+            box-shadow: 0 5px 15px rgba(240, 98, 146, 0.3);
+        }
+
+        button.correct { background-color: var(--success) !important; }
+        button.incorrect { background-color: var(--error) !important; }
+        button:disabled { cursor: not-allowed; }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            font-size: 0.85rem;
+            color: var(--rosa-oscuro);
+            font-weight: bold;
+        }
+
+        #timer-container {
+            height: 8px;
+            background: #eee;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        #timer-bar {
+            height: 100%;
+            background: var(--rosa-fuerte);
+            width: 100%;
+        }
+
+        .pregunta-box {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin: 1.5rem 0;
+            color: #555;
+            line-height: 1.5;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>Conecta Lenguas ✨</h1>
+    
+    <!-- PANTALLA LOGIN -->
+    <div id="screen-login">
+        <p>¡Domina los 100 verbos más importantes en inglés! 💕</p>
+        <input type="text" id="usuario" placeholder="Escribe tu nombre aquí..." autocomplete="off">
+        <button id="btn-comenzar">Empezar ✨</button>
+    </div>
+
+    <!-- PANTALLA JUEGO -->
+    <div id="screen-quiz" class="hidden">
+        <div class="stats">
+            <span>Puntos: <span id="puntos">0</span></span>
+            <span>Tiempo: <span id="tiempo">45</span>s</span>
+        </div>
+        <div id="timer-container">
+            <div id="timer-bar"></div>
+        </div>
+        
+        <div class="pregunta-box" id="pregunta-texto"></div>
+        <div id="opciones"></div>
+    </div>
+
+    <!-- PANTALLA RESULTADOS -->
+    <div id="screen-result" class="hidden">
+        <h2>¡Lo lograste! 🌸</h2>
+        <p style="font-size: 1.2rem;">Tu puntaje: <strong id="puntaje-final">0</strong></p>
+        <p id="mensaje-nivel" style="font-style: italic;"></p>
+        <button id="btn-reiniciar">Volver a intentar 🎀</button>
+    </div>
+</div>
+
+<script>
+    const CONFIG = {
+        tiempoTotal: 45 * 1000, // 45 segundos para el reto de 100 palabras
+        puntosPorAcierto: 10,
+        delaySiguientePregunta: 800,
+        totalPreguntasPorRonda: 10 // Número de preguntas aleatorias que se harán por partida
+    };
+
+    // Base de datos con tus 100 verbos estructurados
+    const bancoVerbos = [
+        { v: "be", p: "was / were", pp: "been", t: "ser / estar" },
+        { v: "have", p: "had", pp: "had", t: "tener / haber" },
+        { v: "do", p: "did", pp: "done", t: "hacer" },
+        { v: "say", p: "said", pp: "said", t: "decir" },
+        { v: "go", p: "went", pp: "gone", t: "ir" },
+        { v: "get", p: "got", pp: "gotten / got", t: "obtener" },
+        { v: "make", p: "made", pp: "made", t: "hacer" },
+        { v: "know", p: "knew", pp: "known", t: "saber / conocer" },
+        { v: "think", p: "thought", pp: "thought", t: "pensar" },
+        { v: "take", p: "took", pp: "taken", t: "tomar / llevar" },
+        { v: "see", p: "saw", pp: "seen", t: "ver" },
+        { v: "come", p: "came", pp: "come", t: "venir" },
+        { v: "want", p: "wanted", pp: "wanted", t: "querer" },
+        { v: "look", p: "looked", pp: "looked", t: "mirar" },
+        { v: "use", p: "used", pp: "used", t: "usar" },
+        { v: "find", p: "found", pp: "found / founden", t: "encontrar" },
+        { v: "give", p: "gave", pp: "given", t: "dar" },
+        { v: "tell", p: "told", pp: "told", t: "contar / decir" },
+        { v: "work", p: "worked", pp: "worked", t: "trabajar / funcionar" },
+        { v: "call", p: "called", pp: "called", t: "llamar" },
+        { v: "try", p: "tried", pp: "tried", t: "intentar" },
+        { v: "ask", p: "asked", pp: "asked", t: "preguntar" },
+        { v: "need", p: "needed", pp: "needed", t: "necesitar" },
+        { v: "feel", p: "felt", pp: "felt", t: "sentir" },
+        { v: "become", p: "became", pp: "become", t: "convertirse en / llegar a ser" },
+        { v: "leave", p: "left", pp: "left", t: "dejar / salir" },
+        { v: "put", p: "put", pp: "put", t: "poner" },
+        { v: "mean", p: "meant", pp: "meant", t: "significar" },
+        { v: "keep", p: "kept", pp: "kept", t: "mantener" },
+        { v: "let", p: "let", pp: "let / letten", t: "dejar / permitir / alquilar" },
+        { v: "begin", p: "began", pp: "begun", t: "comenzar / empezar" },
+        { v: "seem", p: "seemed", pp: "seemed", t: "parecer" },
+        { v: "help", p: "helped", pp: "helped", t: "ayudar" },
+        { v: "talk", p: "talked", pp: "talked", t: "hablar" },
+        { v: "turn", p: "turned", pp: "turned", t: "girar" },
+        { v: "start", p: "started", pp: "started", t: "comenzar / empezar" },
+        { v: "show", p: "showed / shew", pp: "shown / showed", t: "mostrar" },
+        { v: "hear", p: "heard", pp: "heard", t: "escuchar" },
+        { v: "play", p: "played", pp: "played", t: "jugar" },
+        { v: "run", p: "ran", pp: "run", t: "correr" },
+        { v: "move", p: "moved", pp: "moved", t: "mover / moverse" },
+        { v: "like", p: "liked", pp: "liked", t: "gustar / querer" },
+        { v: "live", p: "lived", pp: "lived", t: "vivir" },
+        { v: "believe", p: "believed", pp: "believed", t: "creer" },
+        { v: "hold", p: "held", pp: "held / holden", t: "mantener / sostener" },
+        { v: "bring", p: "brought", pp: "brought / broughten", t: "traer" },
+        { v: "happen", p: "happened", pp: "happened", t: "suceder / ocurrir" },
+        { v: "write", p: "wrote", pp: "written", t: "escribir" },
+        { v: "provide", p: "provided", pp: "provided", t: "proporcionar" },
+        { v: "sit", p: "sat", pp: "sat", t: "sentarse" },
+        { v: "stand", p: "stood", pp: "stood / standen", t: "estar de pie" },
+        { v: "lose", p: "lost", pp: "lost", t: "perder" },
+        { v: "pay", p: "paid", pp: "paid", t: "pagar" },
+        { v: "meet", p: "met", pp: "met", t: "conocer / reunirse" },
+        { v: "include", p: "included", pp: "included", t: "incluir" },
+        { v: "continue", p: "continued", pp: "continued", t: "continuar" },
+        { v: "set", p: "set", pp: "set", t: "establecer / ajustar" },
+        { v: "learn", p: "learned / learnt", pp: "learned / learnt", t: "aprender" },
+        { v: "change", p: "changed", pp: "changed", t: "cambiar" },
+        { v: "lead", p: "led", pp: "led", t: "liderar" },
+        { v: "understand", p: "understood", pp: "understood", t: "comprender" },
+        { v: "watch", p: "watched", pp: "watched", t: "ver / mirar" },
+        { v: "follow", p: "followed", pp: "followed", t: "seguir" },
+        { v: "stop", p: "stopped", pp: "stopped", t: "detener / parar" },
+        { v: "create", p: "created", pp: "created", t: "crear" },
+        { v: "speak", p: "spoke / spake", pp: "spoken", t: "hablar" },
+        { v: "read", p: "read", pp: "read", t: "leer" },
+        { v: "allow", p: "allowed", pp: "allowed", t: "permitir" },
+        { v: "add", p: "added", pp: "added", t: "añadir" },
+        { v: "spend", p: "spent", pp: "spent", t: "gastar" },
+        { v: "grow", p: "grew", pp: "grown", t: "crecer" },
+        { v: "open", p: "opened", pp: "opened", t: "abrir" },
+        { v: "walk", p: "walked", pp: "walked", t: "caminar / andar" },
+        { v: "win", p: "won", pp: "won", t: "ganar" },
+        { v: "offer", p: "offered", pp: "offered", t: "ofrecer" },
+        { v: "remember", p: "remembered", pp: "remembered", t: "recordar" },
+        { v: "love", p: "loved", pp: "loved", t: "amar" },
+        { v: "consider", p: "considered", pp: "considered", t: "considerar" },
+        { v: "appear", p: "appeared", pp: "appeared", t: "aparecer" },
+        { v: "buy", p: "bought", pp: "bought / boughten", t: "comprar" },
+        { v: "wait", p: "waited", pp: "waited", t: "esperar" },
+        { v: "serve", p: "served", pp: "served", t: "servir" },
+        { v: "die", p: "died", pp: "died", t: "morir" },
+        { v: "send", p: "sent", pp: "sent", t: "enviar" },
+        { v: "expect", p: "expected", pp: "expected", t: "esperar / contar con" },
+        { v: "build", p: "built", pp: "built", t: "construir" },
+        { v: "stay", p: "stayed", pp: "stayed", t: "permanecer / quedarse" },
+        { v: "fall", p: "fell", pp: "fallen", t: "caer" },
+        { v: "cut", p: "cut", pp: "cut", t: "cortar" },
+        { v: "reach", p: "reached", pp: "reached", t: "llegar / alcanzar" },
+        { v: "kill", p: "killed", pp: "killed", t: "matar" },
+        { v: "remain", p: "remained", pp: "remained", t: "permanecer / quedarse" },
+        { v: "suggest", p: "suggested", pp: "suggested", t: "sugerir" },
+        { v: "raise", p: "raised", pp: "raised", t: "elevar / levantar" },
+        { v: "pass", p: "passed", pp: "passed", t: "pasar / aprobar" },
+        { v: "sell", p: "sold", pp: "sold", t: "vender" },
+        { v: "require", p: "required", pp: "required", t: "exigir / necesitar" },
+        { v: "report", p: "reported", pp: "reported", t: "informar / comunicar" },
+        { v: "decide", p: "decided", pp: "decided", t: "decidir" },
+        { v: "pull", p: "pulited", pp: "pulled", t: "tirar / extraer" }
+    ];
+
+    let estado = {
+        preguntasPartida: [],
+        currentIdx: 0,
+        score: 0,
+        startTime: null,
+        animationFrameId: null,
+        isAnswering: false
+    };
+
+    const DOM = {
+        inputUsuario: document.getElementById("usuario"),
+        btnComenzar: document.getElementById("btn-comenzar"),
+        btnReiniciar: document.getElementById("btn-reiniciar"),
+        screenLogin: document.getElementById("screen-login"),
+        screenQuiz: document.getElementById("screen-quiz"),
+        screenResult: document.getElementById("screen-result"),
+        puntos: document.getElementById("puntos"),
+        tiempo: document.getElementById("tiempo"),
+        timerBar: document.getElementById("timer-bar"),
+        preguntaTexto: document.getElementById("pregunta-texto"),
+        opciones: document.getElementById("opciones"),
+        puntajeFinal: document.getElementById("puntaje-final"),
+        mensajeNivel: document.getElementById("mensaje-nivel")
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+        DOM.btnComenzar.addEventListener("click", empezarJuego);
+        DOM.btnReiniciar.addEventListener("click", () => location.reload());
+        DOM.inputUsuario.addEventListener("keypress", (e) => { if (e.key === "Enter") empezarJuego(); });
+    });
+
+    // Genera preguntas dinámicas mezclando distractores aleatorios
+    function prepararPreguntas() {
+        const mezclados = [...bancoVerbos].sort(() => 0.5 - Math.random());
+        const seleccionados = mezclados.slice(0, CONFIG.totalPreguntasPorRonda);
+
+        return seleccionados.map(verbo => {
+            const incorrectas = bancoVerbos
+                .filter(v => v.t !== verbo.t)
+                .sort(() => 0.5 - Math.random())
+                .slice(0, 2)
+                .map(v => v.t);
+
+            const opciones = [...incorrectas, verbo.t].sort(() => 0.5 - Math.random());
+
+            return {
+                pregunta: `¿Cuál es la traducción de?<br><b style="color:var(--rosa-oscuro); font-size:1.5rem;">${verbo.v}</b><br><small style="color:#aaa;">(Past: ${verbo.p} / P.P: ${verbo.pp})</small>`,
+                opciones: opciones,
+                correcta: verbo.t
+            };
+        });
+    }
+
+    function empezarJuego() {
+        const user = DOM.inputUsuario.value.trim();
+        if (!user) return alert("¡Dinos tu nombre para empezar! ✨");
+        
+        localStorage.setItem("user_aesthetic", user);
+        
+        estado.preguntasPartida = prepararPreguntas();
+        DOM.screenLogin.classList.add("hidden");
+        DOM.screenQuiz.classList.remove("hidden");
+        
+        estado.startTime = performance.now();
+        proximaPregunta();
+        actualizarTimer();
+    }
+
+    function proximaPregunta() {
+        if (estado.currentIdx >= estado.preguntasPartida.length) return terminarJuego();
+
+        estado.isAnswering = false;
+        const data = estado.preguntasPartida[estado.currentIdx];
+        DOM.preguntaTexto.innerHTML = data.pregunta;
+        DOM.opciones.innerHTML = "";
+
+        data.opciones.forEach(opt => {
+            const btn = document.createElement("button");
+            btn.textContent = opt;
+            btn.addEventListener("click", () => verificarRespuesta(btn, opt, data.correcta));
+            DOM.opciones.appendChild(btn);
+        });
+    }
+
+    function verificarRespuesta(botonSeleccionado, respuestaSeleccionada, respuestaCorrecta) {
+        if (estado.isAnswering) return;
+        estado.isAnswering = true;
+
+        const botones = DOM.opciones.querySelectorAll("button");
+        botones.forEach(btn => btn.disabled = true);
+
+        if (respuestaSeleccionada === respuestaCorrecta) {
+            estado.score += CONFIG.puntosPorAcierto;
+            DOM.puntos.textContent = estado.score;
+            botonSeleccionado.classList.add("correct");
+        } else {
+            botonSeleccionado.classList.add("incorrect");
+            botones.forEach(btn => {
+                if(btn.textContent === respuestaCorrecta) btn.classList.add("correct");
+            });
+        }
+
+        setTimeout(() => {
+            estado.currentIdx++;
+            proximaPregunta();
+        }, CONFIG.delaySiguientePregunta);
+    }
+
+    function actualizarTimer() {
+        const ahora = performance.now();
+        const transcurrido = ahora - estado.startTime;
+        const restante = Math.max(0, CONFIG.tiempoTotal - transcurrido);
+        
+        DOM.tiempo.textContent = Math.ceil(restante / 1000);
+        
+        const porcentaje = (restante / CONFIG.tiempoTotal) * 100;
+        DOM.timerBar.style.width = `${porcentaje}%`;
+
+        if (restante <= 0) {
+            terminarJuego();
+        } else if (estado.currentIdx < estado.preguntasPartida.length) {
+            estado.animationFrameId = requestAnimationFrame(actualizarTimer);
+        }
+    }
+
+    function terminarJuego() {
+        cancelAnimationFrame(estado.animationFrameId);
+        
+        DOM.screenQuiz.classList.add("hidden");
+        DOM.screenResult.classList.remove("hidden");
+        
+        DOM.puntajeFinal.textContent = estado.score;
+
+        const maxPuntaje = CONFIG.totalPreguntasPorRonda * CONFIG.puntosPorAcierto;
+        let mensaje = "¡Sigue adelante! La persistencia es tu mayor virtud. ☁️";
+        if (estado.score >= maxPuntaje * 0.7) {
+            mensaje = "¡Increíble! Tu esfuerzo está dando frutos. 🌷";
+        }
+        
+        DOM.mensajeNivel.textContent = mensaje;
+    }
+</script>
+
+</body>
+</html>
